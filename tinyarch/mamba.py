@@ -16,8 +16,17 @@ import torch.nn.functional as F
 
 def selective_scan(x, delta, A, B, C, D):
     """x, delta: (batch, T, d). A: (d, N). B, C: (batch, T, N). D: (d,). Returns y: (batch, T, d)."""
-    # TODO-M (selective scan): write your code here (see README).
-    raise NotImplementedError("TODO-M (selective scan)")
+    batch, steps, channels = x.shape
+    if steps == 0:
+        return x * D
+    decay = torch.exp(delta.unsqueeze(-1) * A)
+    drive = (delta * x).unsqueeze(-1) * B.unsqueeze(2)
+    h = x.new_zeros(batch, channels, A.shape[1])
+    outputs = []
+    for t in range(steps):
+        h = decay[:, t] * h + drive[:, t]
+        outputs.append((h * C[:, t].unsqueeze(1)).sum(dim=-1))
+    return torch.stack(outputs, dim=1) + x * D
 
 
 class MambaBlock(nn.Module):
